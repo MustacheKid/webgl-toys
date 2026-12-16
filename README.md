@@ -31,7 +31,7 @@ It shows up in the gallery right away. Each sketch folder has:
 ## The sketch runner
 
 `src/lib/sketch.ts` handles the boilerplate: renderer, camera, resize, orbit controls, a
-[lil-gui](https://lil-gui.georgealways.com/) panel, and shared uniforms (`uTime`, `uResolution`, `uMouse`).
+[lil-gui](https://lil-gui.georgealways.com/) panel, an FPS counter (top left), and shared uniforms (`uTime`, `uResolution`, `uMouse`).
 
 ```ts
 sketch(({ scene, camera, gui, uniforms }) => {
@@ -39,10 +39,11 @@ sketch(({ scene, camera, gui, uniforms }) => {
   return ({ time, delta, frame }) => {
     // ...runs every frame
   };
-}, { orbit: true, gui: true });
+}, { orbit: true, gui: true, fps: true });
 ```
 
-Keys: **S** saves a PNG of the canvas, **H** hides the GUI.
+Keys: **S** saves a PNG of the canvas, **H** hides the GUI and the FPS counter.
+Pass `fps: false` to turn the counter off for one sketch.
 
 ## Shared GLSL
 
