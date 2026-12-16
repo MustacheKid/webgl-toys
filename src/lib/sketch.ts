@@ -23,6 +23,8 @@ export type SketchOptions = {
   orbit?: boolean;
   /** Show the lil-gui panel. Default true. Press H to toggle. */
   gui?: boolean;
+  /** Show the FPS counter (top left). Default true. Hidden with the GUI on H. */
+  fps?: boolean;
   background?: THREE.ColorRepresentation;
   /** Max device pixel ratio. Default 2. */
   pixelRatio?: number;
@@ -37,7 +39,13 @@ export function sketch(
   setup: (ctx: SketchContext) => void | ((frame: FrameInfo) => void),
   options: SketchOptions = {},
 ) {
-  const { orbit = true, gui: showGui = true, background = 0x111111, pixelRatio = 2 } = options;
+  const {
+    orbit = true,
+    gui: showGui = true,
+    fps: showFps = true,
+    background = 0x111111,
+    pixelRatio = 2,
+  } = options;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatio));
@@ -54,6 +62,8 @@ export function sketch(
   const gui = new GUI();
   let guiVisible = showGui;
   gui.show(guiVisible);
+  const fps = showFps ? createFpsCounter() : undefined;
+  fps?.show(guiVisible);
 
   const uniforms: SketchContext["uniforms"] = {
     uTime: { value: 0 },
@@ -79,7 +89,11 @@ export function sketch(
   window.addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLInputElement) return;
     if (e.key === "s") saveNext = true;
-    if (e.key === "h") gui.show((guiVisible = !guiVisible));
+    if (e.key === "h") {
+      guiVisible = !guiVisible;
+      gui.show(guiVisible);
+      fps?.show(guiVisible);
+    }
   });
 
   addGalleryLink();
@@ -94,6 +108,7 @@ export function sketch(
     controls?.update();
     update?.({ time: clock.elapsedTime, delta, frame: frame++ });
     renderer.render(scene, camera);
+    fps?.tick();
     if (saveNext) {
       saveNext = false;
       savePng(renderer.domElement);
@@ -114,6 +129,32 @@ function savePng(canvas: HTMLCanvasElement) {
   link.download = `${location.pathname.split("/").filter(Boolean).pop() ?? "sketch"}-${Date.now()}.png`;
   link.href = canvas.toDataURL("image/png");
   link.click();
+}
+
+/** Small DOM FPS readout: averages over ~0.5s so the number is readable. */
+function createFpsCounter() {
+  const el = document.createElement("div");
+  el.className = "fps-counter";
+  el.textContent = "-- fps";
+  document.body.appendChild(el);
+
+  let frames = 0;
+  let last = performance.now();
+  return {
+    tick() {
+      frames++;
+      const now = performance.now();
+      const elapsed = now - last;
+      if (elapsed < 500) return;
+      const fps = (frames * 1000) / elapsed;
+      el.textContent = `${Math.round(fps)} fps · ${(elapsed / frames).toFixed(1)} ms`;
+      frames = 0;
+      last = now;
+    },
+    show(visible: boolean) {
+      el.style.display = visible ? "" : "none";
+    },
+  };
 }
 
 function addGalleryLink() {
