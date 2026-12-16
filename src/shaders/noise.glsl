@@ -1,10 +1,30 @@
 // Shared GLSL helpers. Pull them into any shader with:
 //   #include ../../../src/shaders/noise.glsl;
 
+// Integer hash (pcg2d, Jarzynski & Olano 2020) of the lattice cell that contains p.
+// Float hashes like fract(sin(...)) or fract(p * 123.34) give different results for the same
+// lattice point on some mobile GPUs (rounding differs between pixels), which shows up as hard
+// straight seams along cell edges. Integer math is exact everywhere, so the noise stays continuous.
+uvec2 pcg2d(uvec2 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * 1664525u;
+  v.y += v.x * 1664525u;
+  v ^= v >> 16u;
+  v.x += v.y * 1664525u;
+  v.y += v.x * 1664525u;
+  v ^= v >> 16u;
+  return v;
+}
+
+// Random value in 0..1 for the integer cell floor(p).
 float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
+  return float(pcg2d(uvec2(ivec2(floor(p)))).x >> 8) * (1.0 / 16777216.0);
+}
+
+// Two random values in 0..1 for the integer cell floor(p).
+vec2 hash22(vec2 p) {
+  uvec2 h = pcg2d(uvec2(ivec2(floor(p)))) >> 8;
+  return vec2(h) * (1.0 / 16777216.0);
 }
 
 // Smooth 2D value noise, range 0..1
