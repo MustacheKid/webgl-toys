@@ -28,6 +28,8 @@ export type SketchOptions = {
   background?: THREE.ColorRepresentation;
   /** Max device pixel ratio. Default 2. */
   pixelRatio?: number;
+  /** Key that saves a PNG of the canvas. Default "s". Change it if the sketch uses S (e.g. WASD). */
+  saveKey?: string;
 };
 
 /**
@@ -45,6 +47,7 @@ export function sketch(
     fps: showFps = true,
     background = 0x111111,
     pixelRatio = 2,
+    saveKey = "s",
   } = options;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -88,7 +91,7 @@ export function sketch(
   let saveNext = false;
   window.addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLInputElement) return;
-    if (e.key === "s") saveNext = true;
+    if (e.key.toLowerCase() === saveKey) saveNext = true;
     if (e.key === "h") {
       guiVisible = !guiVisible;
       gui.show(guiVisible);

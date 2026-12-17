@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lighthouse cliff</title>
+    <link rel="stylesheet" href="../../src/sketch.css" />
+    <style>
+      .walk-overlay {
+        position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; cursor: pointer;
+        background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0) 60%);
+        font: 15px/1.5 system-ui, sans-serif; color: #fff; text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+      }
+      .walk-overlay b { display: block; font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+      .walk-overlay span { opacity: 0.85; }
+      .walk-button {
+        position: fixed; right: 20px; bottom: 24px; z-index: 6; width: 84px; height: 84px; border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.7); background: rgba(0, 0, 0, 0.25); color: #fff;
+        font: 600 15px system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none;
+      }
+      canvas { touch-action: none; }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
