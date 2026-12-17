@@ -15,12 +15,14 @@ sketch(
         uReach: { value: 0.55 },
         uFoam: { value: 1 },
         uBands: { value: 4 },
+        uAngle: { value: 0.3 },
       },
     });
     scene.add(fullscreenQuad(material));
     gui.add(material.uniforms.uSpeed, "value", 0, 3).name("speed");
     gui.add(material.uniforms.uReach, "value", 0.2, 0.9).name("run-up");
     gui.add(material.uniforms.uFoam, "value", 0, 1.5).name("foam");
+    gui.add(material.uniforms.uAngle, "value", -0.8, 0.8).name("wave angle");
     gui.add(material.uniforms.uBands, "value", 2, 12, 1).name("light bands");
 
     // Render resolution (device pixel ratio). The shader cost scales with the pixel count, so

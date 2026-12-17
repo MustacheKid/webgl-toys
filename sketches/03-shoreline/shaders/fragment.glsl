@@ -10,6 +10,7 @@ uniform float uSpeed;
 uniform float uReach;
 uniform float uFoam;
 uniform float uBands;
+uniform float uAngle;
 
 varying vec2 vUv;
 
@@ -77,7 +78,11 @@ float passPhase(float h, float top) {
 float peakReach(float id, float x) {
   float big = hash21(vec2(id, 3.0));
   float lobes = fbm3(vec2(x * 1.3 + id * 7.3, id * 1.7)) - 0.5;
-  return LOW + uReach * (0.55 + 0.45 * big) + lobes * 0.22;
+  // beach cusps: the run-up reaches furthest in shallow bays and least at the horns between
+  // them, so the swash edge and the wet line end up scalloped. They're fixed features of the beach.
+  float c = fract(x * 2.4 + 0.4 * fbm3(vec2(x * 0.9, 5.0)));
+  float bay = sqrt(max(0.0, 1.0 - (2.0 * c - 1.0) * (2.0 * c - 1.0)));
+  return LOW + uReach * (0.55 + 0.45 * big) + lobes * 0.16 + (bay - 0.6) * 0.07;
 }
 
 // Sand micro-relief: wind ripples (dry) flattened by water (wet).
@@ -115,7 +120,9 @@ void main() {
   float h = p.y + (fbm3(vec2(x * 0.8, 1.3)) - 0.5) * 0.18; // gently curved beach
 
   float t = uTime * uSpeed;
-  float cyc = t / PERIOD + (fbm3(vec2(x * 0.7, 7.0)) - 0.5) * 0.35; // waves arrive unevenly
+  // Waves come in at an angle, so each one breaks and runs up first at one end of the beach
+  // and peels along it (uAngle), plus some unevenness.
+  float cyc = t / PERIOD + x * uAngle + (fbm3(vec2(x * 0.7, 7.0)) - 0.5) * 0.25;
   float id = floor(cyc);
   float ph = fract(cyc);
 
@@ -202,6 +209,11 @@ void main() {
     float d = depth * 0.9 + seaDepth * 2.0;
     vec3 waterCol = mix(SHALLOW, MID, smoothstep(0.05, 0.45, d));
     waterCol = mix(waterCol, DEEP, smoothstep(0.35, 1.1, d));
+    // sand stirred up in the surf zone tints the shallows yellow-green
+    waterCol = mix(waterCol, vec3(0.58, 0.78, 0.60), 0.22 * (1.0 - smoothstep(0.0, 0.18, d)) * smoothstep(0.0, 0.03, depth + seaDepth));
+    // wind ripples on the surface: wavy bands roughly parallel to the shore, drifting in
+    float surf = sin(h * 75.0 + x * 9.0 + warp * 5.0 + (wob.x - 0.5) * 8.0 + t * 1.6);
+    waterCol *= 1.0 + surf * 0.07 * smoothstep(0.08, 0.4, d);
     float clarity = exp(-d * 3.5);
     water = mix(waterCol, mix(bed, SHALLOW, 0.3), clarity * 0.85);
     // glassy swash sheet: a little sky sheen right behind the edge
@@ -240,15 +252,23 @@ void main() {
     if (h < LOW + 0.01) {
       for (int k = 0; k < 3; k++) {
         float fk = float(k);
-        float bpos = LOW - (1.0 - ph + fk) * 0.38;
+        float off = 1.0 - ph + fk;          // cycles until this wave reaches the shore
+        float bpos = LOW - off * 0.38;
         float dist = h - bpos;
-        if (dist > 0.07 || dist < -0.2) continue; // too far from this crest to show
+        if (dist > 0.07 || dist < -0.25) continue; // too far from this crest to show
+        // fade in far out and out as it becomes the swash, so the set of crests has no seams
+        float life = smoothstep(0.0, 0.06, off) * smoothstep(3.0, 2.8, off);
         float wig = (fbm3(vec2(x * 9.0, fk + id)) - 0.5) * 0.03;
         dist += wig;
-        float crest = exp(-dist * dist / 0.0004) + 0.55 * exp(-pow(max(-dist, 0.0), 2.0) / 0.003) * step(dist, 0.0);
+        // the swell: a darker face ahead of the crest, lighter just behind it
+        water *= 1.0 - 0.10 * life * exp(-pow((dist - 0.03) / 0.03, 2.0));
+        // it only breaks near the shore: then a thick turbulent whitewater patch trails it
+        float breaking = smoothstep(0.85, 0.45, off) * life;
+        if (breaking < 0.01) continue;
+        float crest = exp(-dist * dist / 0.0004) + 0.8 * exp(-pow(max(-dist, 0.0), 2.0) / mix(0.002, 0.012, breaking)) * step(dist, 0.0);
         if (crest < 0.01) continue;
-        float l = lace(vec2(x, h - bpos) + fk * 3.1, t * 1.2 + fk, 0.35 + fk * 0.2);
-        foam = max(foam, crest * mix(1.0, l, 0.65) * (1.0 - fk * 0.3));
+        float l = lace(vec2(x, h - bpos) + fk * 3.1, t * 1.2 + fk, 0.5 - breaking * 0.4);
+        foam = max(foam, crest * mix(1.0, l, mix(0.8, 0.35, breaking)) * breaking);
       }
     }
   }
