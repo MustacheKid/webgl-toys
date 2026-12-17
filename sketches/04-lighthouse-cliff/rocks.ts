@@ -4,16 +4,20 @@ import type { RockDisc } from "./sea";
 
 /** A lumpy, faceted boulder. */
 function boulderGeometry(seed: number) {
-  const geometry = new THREE.IcosahedronGeometry(1, 2);
+  const geometry = new THREE.IcosahedronGeometry(1, 1);
   const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
   const v = new THREE.Vector3();
   for (let k = 0; k < pos.count; k++) {
     v.fromBufferAttribute(pos, k);
     const n = fbm(v.x * 1.3 + seed * 7.1, v.y * 1.3 + v.z * 0.9 + seed, 3);
     // Flatten into slabs, like the bedded rock in the cliff.
-    v.multiplyScalar(0.7 + n * 0.6);
-    v.y *= 0.65;
-    if (v.y > 0.35) v.y = 0.35 + (v.y - 0.35) * 0.3;
+    v.multiplyScalar(0.6 + n * 0.8);
+    // Cut flat-ish planes: clamp against a few random slab faces, like fractured blocks.
+    v.y *= 0.7;
+    if (v.y > 0.3) v.y = 0.3 + (v.y - 0.3) * 0.25;
+    const cut = 0.55 + 0.2 * Math.sin(seed * 3.7);
+    if (v.x > cut) v.x = cut + (v.x - cut) * 0.2;
+    if (v.z < -cut) v.z = -cut + (v.z + cut) * 0.2;
     pos.setXYZ(k, v.x, v.y, v.z);
   }
   // Non-indexed with fresh normals = flat-shaded facets.
@@ -42,7 +46,7 @@ export function createRocks() {
     q.setFromEuler(e);
     m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
     variant.items.push(m.clone());
-    const base = new THREE.Color().setHSL(0.07 + random() * 0.03, 0.18 + random() * 0.1, 0.18 + random() * 0.12);
+    const base = new THREE.Color().setHSL(0.08 + random() * 0.04, 0.03 + random() * 0.06, 0.15 + random() * 0.12);
     variant.colors.push(base.multiplyScalar(1 - wet * 0.45));
   };
 

@@ -53,8 +53,8 @@ export function createTerrain(segments = 640) {
   const grassGold = new THREE.Color(0xa08a4a);
   const heather = new THREE.Color(0x6b4f4a);
   const gravel = new THREE.Color(0x8f8470);
-  const rockLight = new THREE.Color(0x7a6650);
-  const rockDark = new THREE.Color(0x3b342d);
+  const rockLight = new THREE.Color(0x6b665e);
+  const rockDark = new THREE.Color(0x32302d);
   const rockWet = new THREE.Color(0x1f1d1b);
   const yard = new THREE.Color(0x7d7a5a);
   const tmp = new THREE.Color();
@@ -122,10 +122,14 @@ ${noiseGlsl}`,
 {
   vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   float steep = smoothstep(0.85, 0.55, abs(n.y));
-  // Rock: horizontal strata and cracks, sampled on the face that is facing us.
+  // Rock: tilted strata, blocky joints and dark cracks, sampled on the face that is facing us.
   vec2 rp = abs(n.x) > abs(n.z) ? vWorld.zy : vWorld.xy;
-  float strata = valueNoise(vec2(rp.x * 0.15, rp.y * 1.6)) * 0.6 + valueNoise(rp * 1.3) * 0.4;
-  float rockDetail = 0.7 + 0.55 * strata;
+  rp.y += rp.x * 0.25;
+  float strata = valueNoise(vec2(rp.x * 0.12, rp.y * 1.4)) * 0.55 + valueNoise(rp * 1.1) * 0.25 + valueNoise(rp * 4.0) * 0.2;
+  float jf = fract(rp.y * 0.55 + valueNoise(rp * 0.3) * 0.6);
+  float joints = smoothstep(0.06, 0.0, min(jf, 1.0 - jf)) * smoothstep(0.3, 0.6, valueNoise(rp * 0.4));
+  float cracks = smoothstep(0.02, 0.0, abs(valueNoise(vec2(rp.x * 0.5, rp.y * 0.12)) - 0.5));
+  float rockDetail = (0.62 + 0.6 * strata) * (1.0 - 0.35 * max(joints, cracks));
   // Grass: small speckles.
   float grassDetail = 0.82 + 0.3 * valueNoise(vWorld.xz * 3.0) + 0.12 * valueNoise(vWorld.xz * 11.0);
   diffuseColor.rgb *= mix(grassDetail, rockDetail, steep);

@@ -52,16 +52,19 @@ void main() {
   vec3 h = normalize(uSunDir - viewDir);
   col += uSunColor * pow(max(dot(n, h), 0.0), 350.0) * 3.0;
 
-  // Foam: surf where the swell meets the rocks, plus streaks drifting away from them.
+  // Foam: a white band hugging the rocks, then a net of lacy streaks drifting away from them.
   float near = vShore.r;
-  float pulse = sin(near * 14.0 - uTime * 1.1 + valueNoise(vWorld.xz * 0.08) * 6.0) * 0.5 + 0.5;
-  float lace = fbm(vWorld.xz * 0.35 + vec2(uTime * 0.05, 0.0));
-  float lace2 = valueNoise(vWorld.xz * 1.7 - uTime * 0.15);
-  float surf = smoothstep(0.45, 0.85, near) * (0.35 + 0.65 * pulse);
-  float streaks = smoothstep(0.08, 0.5, near) * smoothstep(0.6, 0.78, lace * 0.75 + lace2 * 0.35) * 0.7;
-  float foam = max(surf * smoothstep(0.45, 0.75, lace * 0.6 + lace2 * 0.5 + near * 0.25), streaks);
+  vec2 fp = vWorld.xz;
+  float pulse = sin(near * 14.0 - uTime * 1.1 + valueNoise(fp * 0.08) * 6.0) * 0.5 + 0.5;
+  float r1 = 1.0 - abs(valueNoise(fp * 0.45 + vec2(uTime * 0.07, -uTime * 0.03)) * 2.0 - 1.0);
+  float r2 = 1.0 - abs(valueNoise(fp * 1.2 - vec2(uTime * 0.11, uTime * 0.05)) * 2.0 - 1.0);
+  float net = r1 * 0.6 + r2 * 0.4;
+  float band = smoothstep(0.9, 0.99, near + (r2 - 0.5) * 0.06);
+  float surf = smoothstep(0.45, 0.9, near) * (0.4 + 0.6 * pulse) * smoothstep(0.72, 0.9, net + near * 0.12);
+  float streaks = smoothstep(0.1, 0.5, near) * smoothstep(0.86, 0.95, net) * 0.55;
+  float foam = max(max(band, surf), streaks);
   // Whitecaps on the open sea crests.
-  foam = max(foam, smoothstep(0.82, 1.0, vCrest) * smoothstep(0.6, 0.8, lace2) * 0.6);
+  foam = max(foam, smoothstep(0.82, 1.0, vCrest) * smoothstep(0.85, 0.95, r2) * 0.5);
   foam = clamp(foam * uFoam, 0.0, 1.0);
   vec3 foamCol = mix(vec3(0.75, 0.8, 0.82), vec3(1.0, 0.96, 0.9), max(dot(n, uSunDir), 0.0));
   col = mix(col, foamCol, foam);

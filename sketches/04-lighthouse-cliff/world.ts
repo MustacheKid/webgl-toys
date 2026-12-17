@@ -189,15 +189,18 @@ function rawHeight(x: number, z: number) {
   const top = plateauHeight(x, z);
   if (d > 4) return top + (fbm(x * 0.4, z * 0.4, 2) - 0.5) * 0.35;
   // The cliff: a rounded grassy lip, a steep stepped rock face and a rocky shelf below.
-  const s = smoothstep(-16, 4, d);
-  let shape = Math.pow(s, 0.55);
-  const steps = 4.0;
-  const n = fbm(x * 0.08 + 11, z * 0.08, 3);
-  const stepped = (Math.floor(shape * steps + n) + smoothstep(0.75, 1, (shape * steps + n) % 1)) / steps;
-  shape = mix(shape, stepped, 0.4);
-  const rough = (fbm(x * 0.3, z * 0.3 + 5, 3) - 0.5) * 3 * (1 - Math.abs(s - 0.5) * 2);
-  let h = mix(-7, top, shape) + rough;
-  if (d < -16) h = -7 - Math.min(14, (-d - 16) * 0.35) + (fbm(x * 0.1, z * 0.1, 3) - 0.5) * 6;
+  // Buttresses: the face juts out and cuts back in ribs, like bedded rock breaking off in blocks.
+  const ribs = Math.abs(noise(x * 0.11 + z * 0.02, z * 0.11 - x * 0.02) - 0.5) * 2;
+  const dd = d + (ribs - 0.5) * 5;
+  const s = smoothstep(-11, 3, dd);
+  let shape = Math.pow(s, 0.45);
+  const steps = 5.0;
+  const n = fbm(x * 0.09 + 11, z * 0.09, 3);
+  const stepped = (Math.floor(shape * steps + n) + smoothstep(0.7, 1, (shape * steps + n) % 1)) / steps;
+  shape = mix(shape, stepped, 0.55);
+  const rough = (fbm(x * 0.35, z * 0.35 + 5, 3) - 0.5) * 3.5 * (1 - Math.abs(s - 0.5) * 2);
+  let h = mix(-6, top, shape) + rough;
+  if (dd < -11) h = -6 - Math.min(14, (-dd - 11) * 0.35) + (fbm(x * 0.1, z * 0.1, 3) - 0.5) * 6;
   return h;
 }
 
