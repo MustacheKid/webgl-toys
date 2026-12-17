@@ -40,11 +40,6 @@ float fbm3(vec2 p) {
   return sum + 0.125 * valueNoise(p) + 0.0625; // same mean as the 5-octave fbm
 }
 
-vec2 hash22(vec2 p) {
-  vec3 a = fract(vec3(p.xyx) * vec3(123.34, 234.34, 345.65));
-  a += dot(a, a + 34.45);
-  return fract(vec2(a.x * a.y, a.y * a.z));
-}
 
 // Cellular noise: returns F2 - F1 (small near cell borders). Animated cell points.
 float cellEdge(vec2 p, float t) {
@@ -91,7 +86,7 @@ float passPhase(float h, float top) {
 
 // Peak reach of cycle `id` at shore position x: varies wave to wave and along the beach.
 float peakReach(float id, float x) {
-  float big = hash21(vec2(id, 3.1));
+  float big = hash21(vec2(id, 3.0));
   float lobes = fbm3(vec2(x * 1.3 + id * 7.3, id * 1.7)) - 0.5;
   return LOW + uReach * (0.55 + 0.45 * big) + lobes * 0.22;
 }
