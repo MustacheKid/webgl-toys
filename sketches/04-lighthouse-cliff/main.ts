@@ -26,7 +26,7 @@ sketch(
 
     const sun = new THREE.DirectionalLight(0xffc48a, 4.2);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.mapSize.setScalar(matchMedia("(pointer: coarse)").matches ? 2048 : 4096);
     sun.shadow.camera.left = -150;
     sun.shadow.camera.right = 150;
     sun.shadow.camera.top = 150;
@@ -40,7 +40,9 @@ sketch(
     scene.add(hemi);
 
     scene.add(createSky(atmosphere, uniforms.uTime));
-    scene.add(createTerrain());
+    // Phones and tablets get less grass and a coarser ground mesh.
+    const mobile = matchMedia("(pointer: coarse)").matches;
+    scene.add(createTerrain(mobile ? 420 : 640));
     const rocks = createRocks();
     scene.add(rocks.group);
     const ocean = createOcean(atmosphere, uniforms.uTime, rocks.discs);
@@ -48,7 +50,7 @@ sketch(
 
     const buildings = createBuildings();
     scene.add(buildings.group);
-    const grass = createGrass(uniforms.uTime);
+    const grass = createGrass(uniforms.uTime, mobile ? 110000 : 320000);
     scene.add(grass.mesh);
 
     const colliders: Collider[] = buildings.colliders;

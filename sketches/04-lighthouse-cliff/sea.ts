@@ -15,8 +15,8 @@ export type Atmosphere = {
 export function createAtmosphere(sunDir: THREE.Vector3): Atmosphere {
   return {
     uSunDir: { value: sunDir },
-    uZenith: { value: new THREE.Color(0.08, 0.2, 0.48) },
-    uHorizon: { value: new THREE.Color(0.9, 0.7, 0.5) },
+    uZenith: { value: new THREE.Color(0.07, 0.17, 0.42) },
+    uHorizon: { value: new THREE.Color(0.85, 0.7, 0.5) },
     uSunColor: { value: new THREE.Color(1.0, 0.62, 0.32) },
   };
 }
@@ -25,7 +25,7 @@ export function createSky(atmosphere: Atmosphere, time: { value: number }) {
   const material = new THREE.ShaderMaterial({
     vertexShader: skyVertex,
     fragmentShader: skyFragment,
-    uniforms: { ...atmosphere, ...THREE.UniformsLib.fog, uTime: time, uCover: { value: 0.52 } },
+    uniforms: { ...atmosphere, ...THREE.UniformsLib.fog, uTime: time, uCover: { value: 0.6 } },
     side: THREE.BackSide,
     depthWrite: false,
     fog: true,

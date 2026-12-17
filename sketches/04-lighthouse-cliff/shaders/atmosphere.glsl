@@ -6,7 +6,10 @@ uniform vec3 uSunColor;
 
 vec3 skyGradient(vec3 dir) {
   float y = max(dir.y, 0.0);
-  vec3 col = mix(uHorizon, uZenith, pow(y, 0.45));
+  // Cream at the horizon, a clear pale blue just above it, deep blue overhead.
+  vec3 mid = vec3(0.3, 0.46, 0.7);
+  vec3 col = mix(uHorizon, mid, smoothstep(0.0, 0.2, y));
+  col = mix(col, uZenith, smoothstep(0.15, 0.85, y));
   // Warm haze strongest towards the sun.
   float toSun = max(dot(dir, uSunDir), 0.0);
   col = mix(col, uSunColor, pow(toSun, 6.0) * 0.45 * (1.0 - y));

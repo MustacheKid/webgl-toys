@@ -20,18 +20,18 @@ void main() {
 
   if (dir.y > 0.0) {
     // Project onto a cloud layer.
-    vec2 p = dir.xz / (dir.y + 0.08) * 1.6;
+    vec2 p = dir.xz / (dir.y + 0.1) * 0.9;
     float d = clouds(p);
     // Light: compare density a little towards the sun, so sunward edges glow.
     vec2 sunStep = normalize(uSunDir.xz + 1e-4) * 0.12;
     float dl = clouds(p + sunStep);
-    float lit = clamp(0.45 + (d - dl) * 3.0 - d * 0.25, 0.0, 1.0);
+    float lit = clamp(0.5 + (d - dl) * 4.0 - smoothstep(0.5, 1.0, d) * 0.35, 0.0, 1.0);
     float toSun = max(dot(dir, uSunDir), 0.0);
-    vec3 shadowCol = mix(vec3(0.42, 0.45, 0.56), uHorizon * 0.75, 0.35);
-    vec3 litCol = mix(vec3(1.0, 0.93, 0.82), uSunColor * 1.15, 0.4 + 0.4 * toSun);
+    vec3 shadowCol = vec3(0.2, 0.22, 0.3);
+    vec3 litCol = mix(vec3(1.0, 0.9, 0.75), uSunColor * 1.3, 0.3 + 0.5 * toSun);
     vec3 cloudCol = mix(shadowCol, litCol, lit);
     // Thinner clouds near the horizon, fading into the haze.
-    float fade = smoothstep(0.0, 0.18, dir.y);
+    float fade = smoothstep(0.0, 0.07, dir.y);
     col = mix(col, cloudCol, d * fade * 0.95);
   }
 
