@@ -3,6 +3,8 @@
 Small WebGL experiments with Three.js and GLSL, one folder per sketch, with a gallery page
 deployed to GitHub Pages on every push to `main`.
 
+AI coding agents: start with [AGENTS.md](AGENTS.md).
+
 ## Getting started
 
 ```sh
