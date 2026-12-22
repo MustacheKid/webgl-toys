@@ -5,6 +5,8 @@ import { createRocks } from "./rocks";
 import { createAtmosphere, createOcean, createSky } from "./sea";
 import { createBuildings } from "./buildings";
 import { createGrass } from "./grass";
+import { applyClay } from "./clay";
+import { VIEWPOINT } from "./world";
 import { createWalker, type Collider } from "./walker";
 
 // A walk along a cliff-top path to a lighthouse at golden hour.
@@ -14,13 +16,22 @@ sketch(
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    camera.fov = 60;
+    // The photo's lens in landscape; wider on a portrait phone, where it would feel like a telescope.
+    const fitLens = () => {
+      camera.fov = window.innerWidth > window.innerHeight ? VIEWPOINT.fov : 65;
+      camera.updateProjectionMatrix();
+    };
+    window.addEventListener("resize", fitLens);
+    fitLens();
     camera.near = 0.1;
-    camera.far = 4000;
+    camera.far = 30000;
     camera.updateProjectionMatrix();
 
     // Low sun over the sea, behind the walker's right shoulder, so the cliff faces catch the light.
-    const sunDir = new THREE.Vector3(0.6, 0.2, 0.55).normalize();
+    // ?clay shows the bare shapes in grey clay, lit like the photo, to compare them with the reference.
+    const query = new URLSearchParams(location.search);
+    const clay = query.has("clay");
+    const sunDir = clay ? new THREE.Vector3(-0.5, 0.6, 0.66).normalize() : new THREE.Vector3(0.6, 0.2, 0.55).normalize();
     const atmosphere = createAtmosphere(sunDir);
     scene.fog = new THREE.Fog(atmosphere.uHorizon.value.clone(), 250, 1800);
 
@@ -39,7 +50,8 @@ sketch(
     const hemi = new THREE.HemisphereLight(0x8fb0e0, 0x4a4030, 0.9);
     scene.add(hemi);
 
-    scene.add(createSky(atmosphere, uniforms.uTime));
+    const sky = createSky(atmosphere, uniforms.uTime);
+    scene.add(sky);
     // Phones and tablets get less grass and a coarser ground mesh.
     const mobile = matchMedia("(pointer: coarse)").matches;
     scene.add(createTerrain(mobile ? 420 : 640));
@@ -50,14 +62,15 @@ sketch(
 
     const buildings = createBuildings();
     scene.add(buildings.group);
-    const grass = createGrass(uniforms.uTime, mobile ? 110000 : 320000);
+    const grass = createGrass(uniforms.uTime, clay ? 1 : mobile ? 110000 : 320000);
     scene.add(grass.mesh);
+    if (clay) applyClay(scene, sun, hemi, [sky, ocean, grass.mesh, buildings.beam]);
 
     const colliders: Collider[] = buildings.colliders;
     const walker = createWalker(camera, renderer.domElement, colliders);
 
     // Debug / screenshot: ?cam=x,z,yaw,pitch[,lift] places the walker.
-    const cam = new URLSearchParams(location.search).get("cam");
+    const cam = query.get("cam");
     if (cam) {
       const [x, z, yaw, pitch, lift = 0] = cam.split(",").map(Number);
       Object.assign(walker.state, { x, z, yaw, pitch, lift });

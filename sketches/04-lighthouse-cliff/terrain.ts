@@ -3,7 +3,7 @@ import noiseGlsl from "../../src/shaders/noise.glsl";
 import { fbm, landDistance, noise, pathInfo, terrainHeight, COMPOUND } from "./world";
 
 /** Grid coordinate warp: dense near the walk, coarse towards the horizon. */
-const CENTER = { x: -20, z: -20 };
+const CENTER = { x: 5, z: -10 };
 const EXTENT = 900;
 const WARP = 3;
 const warp = (u: number) => (EXTENT * (u + WARP * u * u * u)) / (1 + WARP);
