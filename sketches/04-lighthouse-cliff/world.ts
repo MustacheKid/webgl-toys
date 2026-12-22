@@ -51,30 +51,35 @@ export function rng(seed: number) {
   };
 }
 
-const smoothstep = (a: number, b: number, x: number) => {
+export const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 // ---------- layout ----------
-/** Where the walk starts: on a bank above the path, framed like the reference photo. */
-export const VIEWPOINT = { x: -4, z: 4, bank: 7, yaw: -0.16, pitch: -0.3 };
+/**
+ * Where the walk starts. This is the reference photo's camera, solved from its horizon, the
+ * waterlines and the lighthouse: eye 27 m above the sea, 45 degree lens, tilted down 7.9 degrees.
+ * The coast and the ground heights below are laid out relative to this eye point.
+ */
+export const VIEWPOINT = { x: 10, y: 27, z: 25, yaw: 0, pitch: -0.1379, fov: 45.2 };
 export const LIGHTHOUSE = { x: -12, z: -99 };
 /** The flat yard around the lighthouse and the keeper's cottages. */
 export const COMPOUND = { x: -26, z: -92, rx: 26, rz: 17 };
 
 /** The path, from the start of the walk to the lighthouse gate. */
 const PATH_POINTS: [number, number][] = [
-  [-52, 125],
-  [-41, 92],
-  [-30, 60],
-  [-22, 30],
-  [-17, 5],
-  [-15, -20],
-  [-14, -45],
-  [-15, -62],
-  [-17, -74],
+  [-12, 125],
+  [-4, 80],
+  [0.4, 47],
+  [1.6, 27],
+  [0.8, 13],
+  [-1.8, 0],
+  [-6.5, -19],
+  [-11.5, -42],
+  [-15, -61],
+  [-15.5, -73],
 ];
 
 /** The path sampled as a dense polyline (Catmull-Rom through PATH_POINTS). */
@@ -149,58 +154,97 @@ export function pathAt(s: number) {
 export const PATH_LENGTH = pathInfo(0, 0).length;
 
 // ---------- coastline ----------
-/** Signed distance-ish to the cliff edge: > 0 on land, < 0 over the sea. */
+/**
+ * The cliff lip as (x, z) offsets from VIEWPOINT, traced off the reference photo, from the
+ * south, past the foreground ledge, the main buttress, the cove and the headland, then away
+ * north-west behind the lighthouse. Land is on the left of the direction of travel.
+ */
+const COAST: [number, number][] = [
+  [70, 460], [44, 230], [30, 110], [19, 48], [12, 14], [7.5, 1], [3, -4.1], [0.3, -6.8], [-2.7, -9.3],
+  [-3.8, -11], [-3, -12.8], [-3.2, -15], [-5.4, -18], [-5, -21], [-2.6, -24], [-0.4, -27.5], [-0.6, -32],
+  [-5, -39], [-9, -48], [-10, -60], [-7, -72], [-1, -86], [4, -89.5], [11.7, -87], [13, -95], [8, -107],
+  [3, -119], [-3, -136], [-16, -150], [-50, -158], [-110, -178], [-210, -240], [-460, -470],
+];
+
+/** Signed distance to the cliff lip: > 0 on land, < 0 over the cliff face and the sea. */
 export function landDistance(x: number, z: number) {
-  // East coast runs roughly north-south, wobbling in and out.
-  const coastX = 6 + 7 * Math.sin(z * 0.035 + 1.3) + 4 * Math.sin(z * 0.09);
-  const east = coastX - x;
-  // The headland ends beyond the lighthouse; further west the coast turns away north-west.
-  const tipZ = -118 - 0.0035 * Math.max(0, -x - 30) ** 2;
-  const north = z - tipZ;
-  // Smooth minimum so the headland corner is rounded.
-  const k = 14;
-  const h = Math.max(k - Math.abs(east - north), 0) / k;
-  let d = Math.min(east, north) - h * h * k * 0.25;
-  // A cove south of the lighthouse: from the start of the walk you look across it at the
-  // headland's sunlit cliff face, like in the reference photo.
-  d -= 26 * Math.exp(-((x - 12) ** 2) / (24 * 24) - ((z + 36) ** 2) / (16 * 16));
-  // Coves, bays and ragged rock.
-  d += (fbm(x * 0.012 + 3.1, z * 0.012 - 7.4, 4) - 0.5) * 34;
-  d += (fbm(x * 0.06, z * 0.06, 3) - 0.5) * 9;
-  d += (noise(x * 0.25, z * 0.25) - 0.5) * 2.5;
+  const px = x - VIEWPOINT.x;
+  const pz = z - VIEWPOINT.z;
+  let best = Infinity;
+  let inside = false;
+  const n = COAST.length;
+  for (let i = 0; i < n - 1; i++) {
+    const [ax, az] = COAST[i];
+    const [bx, bz] = COAST[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, (ax + dx * t - px) ** 2 + (az + dz * t - pz) ** 2);
+    // Count crossings of a ray towards +x: an odd number means the sea is still ahead, so land.
+    if (az > pz !== bz > pz && ax + (dx * (pz - az)) / dz > px) inside = !inside;
+  }
+  let d = Math.sqrt(best) * (inside ? 1 : -1);
+  // Ragged rock; bigger bays only far from the traced stretch.
+  const far = smoothstep(130, 260, Math.hypot(px, pz + 50));
+  d += (fbm(x * 0.012 + 3.1, z * 0.012 - 7.4, 4) - 0.5) * 40 * far;
+  d += (fbm(x * 0.16, z * 0.16, 3) - 0.5) * (1.6 + 6 * far);
   return d;
 }
 
+/** Ground heights read off the photo: (x, z) offsets from VIEWPOINT and height relative to the eye. */
+const GROUND: [number, number, number][] = [
+  [0, 0, -1.65], [-2, -4.5, -2.5], [2.6, -3.2, -2.75], [0.2, -5.4, -3], [-2.6, -8.2, -3.7], [8, 2, -2.4], [-8.4, 0, -2.2], [-9.2, -12, -2.7],
+  [-4.5, -12, -3.6], [-12, -24, -2.9], [-6, -20, -4.1], [-4.6, -24, -4.3], [-1.5, -28, -3.7], [-16.5, -42, -3],
+  [-8, -44, -3.4], [-21, -66, -1.6], [-9, -66, -2.6], [-2, -78, -4], [4.7, -84, -5.2], [11.7, -87, -7.2],
+  [4, -98, -3.6], [0, -108, -0.4], [-12, -98, 0.4], [-25, -98, 1.2], [-22, -124, 3.7], [-40, -117, 3.7],
+  [-8, -126, 2.6], [-40, -34, 1], [-72, -62, 6.5], [-60, -100, 5], [-30, -5, -0.6], [-62, 0, 3.5],
+  [-10, 40, -1], [15, 60, -1.5], [-10, 100, 1], [-60, 80, 5], [30, 140, 0],
+];
+
 /** Height of the grassy top before the cliff drops. */
 function plateauHeight(x: number, z: number) {
-  let h = 30;
-  h += 0.06 * Math.max(0, -x - 15); // rises inland
-  h += 0.05 * Math.max(0, z); // and towards the start of the walk
-  h += (fbm(x * 0.008, z * 0.008, 4) - 0.5) * 14;
-  h += (fbm(x * 0.05 + 40, z * 0.05, 3) - 0.5) * 2.2;
-  // The grassy bank the walk starts from.
-  h += VIEWPOINT.bank * Math.exp(-((x - VIEWPOINT.x) ** 2 + (z - VIEWPOINT.z) ** 2) / (11 * 11));
+  const px = x - VIEWPOINT.x;
+  const pz = z - VIEWPOINT.z;
+  let sum = 0;
+  let weight = 0;
+  for (const [gx, gz, gh] of GROUND) {
+    const w = 1 / ((px - gx) ** 2 + (pz - gz) ** 2 + 6) ** 1.6;
+    sum += gh * w;
+    weight += w;
+  }
+  const far = smoothstep(90, 240, Math.hypot(px, pz + 40));
+  let h = VIEWPOINT.y + sum / weight;
+  h += far * (0.05 * Math.max(0, -px - 60) + (fbm(x * 0.008, z * 0.008, 4) - 0.5) * 16);
+  h += (fbm(x * 0.05 + 40, z * 0.05, 3) - 0.5) * 0.9;
   return h;
 }
+
+/** Rocks standing in the sea, as cones: offsets from VIEWPOINT, base radius and height above sea level. */
+const STACKS: [number, number, number, number][] = [
+  [11, -48.5, 3.4, 8], [15.4, -49, 3.6, 6], [8.2, -52, 2.4, 4.4], [25.6, -109, 5.4, 7.4], [32, -109, 5, 3.6],
+  [9.6, -60, 1.3, 1.6], [12.4, -55.5, 1.5, 1.4], [50, -226, 4, 1.8], [43, -112, 1.6, 0.9], [16.8, -82, 4.6, 5.5],
+];
+
+/** Horizontal run of the cliff from lip to waterline: near faces are steep, seaward spurs lean out. */
+const cliffRun = (x: number, z: number) => {
+  const near = mix(4.4, 8, smoothstep(-1, 4, x - VIEWPOINT.x) * smoothstep(-20, -28, z - VIEWPOINT.z));
+  return mix(near, 11, smoothstep(-50, -75, z - VIEWPOINT.z));
+};
 
 /** Raw terrain height, before the path and the yard are flattened into it. */
 function rawHeight(x: number, z: number) {
   const d = landDistance(x, z);
   const top = plateauHeight(x, z);
-  if (d > 4) return top + (fbm(x * 0.4, z * 0.4, 2) - 0.5) * 0.35;
-  // The cliff: a rounded grassy lip, a steep stepped rock face and a rocky shelf below.
-  // Buttresses: the face juts out and cuts back in ribs, like bedded rock breaking off in blocks.
-  const ribs = Math.abs(noise(x * 0.11 + z * 0.02, z * 0.11 - x * 0.02) - 0.5) * 2;
-  const dd = d + (ribs - 0.5) * 5;
-  const s = smoothstep(-11, 3, dd);
-  let shape = Math.pow(s, 0.45);
-  const steps = 5.0;
-  const n = fbm(x * 0.09 + 11, z * 0.09, 3);
-  const stepped = (Math.floor(shape * steps + n) + smoothstep(0.7, 1, (shape * steps + n) % 1)) / steps;
-  shape = mix(shape, stepped, 0.55);
-  const rough = (fbm(x * 0.35, z * 0.35 + 5, 3) - 0.5) * 3.5 * (1 - Math.abs(s - 0.5) * 2);
-  let h = mix(-6, top, shape) + rough;
-  if (dd < -11) h = -6 - Math.min(14, (-dd - 11) * 0.35) + (fbm(x * 0.1, z * 0.1, 3) - 0.5) * 6;
+  if (d > 1.5) return top + (fbm(x * 0.4, z * 0.4, 2) - 0.5) * 0.2 * smoothstep(1.5, 4, d);
+  // The cliff core: a plain battered slope that the rock blocks (rocks.ts) are set into.
+  const run = cliffRun(x, z);
+  const t = Math.max(0, 1.5 - d) / (run + 1.5);
+  let h = top - (top + 0.5) * Math.min(1.25, Math.pow(t, 1.12));
+  if (t > 1) h = Math.max(h - (t - 1) * 5, -18);
+  for (const [sx, sz, r, sh] of STACKS) {
+    const q = Math.hypot(x - VIEWPOINT.x - sx, z - VIEWPOINT.z - sz) / r;
+    if (q < 1.6) h = Math.max(h, sh - (sh + 1) * Math.pow(q, 1.9));
+  }
   return h;
 }
 
@@ -212,11 +256,11 @@ export function terrainHeight(x: number, z: number) {
   const ex = (x - COMPOUND.x) / COMPOUND.rx;
   const ez = (z - COMPOUND.z) / COMPOUND.rz;
   const yard = 1 - smoothstep(0.75, 1.15, Math.sqrt(ex * ex + ez * ez));
-  const inland = smoothstep(4, 12, landDistance(x, z));
+  const inland = smoothstep(1.5, 6, landDistance(x, z));
   if (yard > 0) h = mix(h, yardHeight(), yard * inland);
 
   // The path is a slightly sunken, smoother strip.
-  const p = x > -75 && x < 5 && z > -95 && z < 150 ? pathInfo(x, z) : { dist: Infinity };
+  const p = x > -40 && x < 25 && z > -95 && z < 150 ? pathInfo(x, z) : { dist: Infinity };
   if (p.dist < 6) {
     const t = (1 - smoothstep(1.2, 5, p.dist)) * inland;
     const target = mix(plateauHeight(x, z), yardHeight(), yard * inland) - 0.12;
@@ -227,11 +271,11 @@ export function terrainHeight(x: number, z: number) {
 
 let yardH: number | undefined;
 export function yardHeight() {
-  yardH ??= plateauHeight(COMPOUND.x, COMPOUND.z) + 0.2;
+  yardH ??= VIEWPOINT.y + 3.7;
   return yardH;
 }
 
 /** Can the walker stand here? Keeps them back from the cliff edge. */
 export function walkable(x: number, z: number) {
-  return landDistance(x, z) > 3.5 && Math.abs(x) < 420 && Math.abs(z) < 420;
+  return landDistance(x, z) > 2 && Math.abs(x) < 420 && Math.abs(z) < 420;
 }

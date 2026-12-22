@@ -100,7 +100,9 @@ Fill in `meta.json` (`title`, `date` as `YYYY-MM-DD`, one-sentence `description`
 - No new runtime dependencies without a good reason; three + lil-gui cover almost everything.
 - Bigger scenes: split into modules by element (terrain, sea, sky, ...) like `04-lighthouse-cliff`.
 - Add URL debug params when they help screenshots, e.g. `04-lighthouse-cliff` accepts
-  `?cam=x,z,yaw,pitch[,lift]` to place the walker.
+  `?cam=x,z,yaw,pitch[,lift]` to place the walker and `?clay` for a plain grey clay render.
+- In `04-lighthouse-cliff`, `VIEWPOINT` is the reference photo's solved camera. The coast, ground
+  heights and rock facets (`facets.ts`, in photo pixels) are laid out from it, so keep it fixed.
 
 ## Checking your work visually
 
